@@ -1,0 +1,10 @@
+server:
+  port: 8080
+
+app:
+  ai:
+    base-url: ${AI_BASE_URL:https://api.openai.com/v1}
+    api-key: ${AI_API_KEY:}
+    model-name: ${AI_MODEL_NAME:gpt-4o-mini}
+    temperature: ${AI_TEMPERATURE:0.7}
+    max-tokens: ${AI_MAX_TOKENS:1000}
