@@ -8,3 +8,7 @@ app:
     model-name: ${AI_MODEL_NAME:gpt-4o-mini}
     temperature: ${AI_TEMPERATURE:0.7}
     max-tokens: ${AI_MAX_TOKENS:1000}
+    working-directory: ${AI_WORKING_DIRECTORY:${user.dir}}
+    log-messages: ${AI_LOG_MESSAGES:true}
+    log-requests: ${AI_LOG_REQUESTS:true}
+    log-responses: ${AI_LOG_RESPONSES:true}

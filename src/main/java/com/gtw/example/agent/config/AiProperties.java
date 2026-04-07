@@ -8,6 +8,10 @@ public record AiProperties(
         String apiKey,
         String modelName,
         Double temperature,
-        Integer maxTokens
+        Integer maxTokens,
+        String workingDirectory,
+        Boolean logMessages,
+        Boolean logRequests,
+        Boolean logResponses
 ) {
 }
