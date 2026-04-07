@@ -24,7 +24,7 @@ public class AiModelConfig {
                 .maxTokens(aiProperties.maxTokens())
                 .timeout(Duration.ofSeconds(60))
                 .logRequests(Boolean.TRUE.equals(aiProperties.logRequests())) // 打印请求LLM的原生请求日志
-                .logResponses(Boolean.TRUE.equals(aiProperties.logResponses())) // 打印LLM响应的原生请求日志
+                .logResponses(Boolean.TRUE.equals(aiProperties.logResponses())) // 打印LLM响应的原生响应日志
                 .listeners(chatModelListener) // 这是Model的处理监听
                 .build();
     }
