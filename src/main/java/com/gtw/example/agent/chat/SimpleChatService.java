@@ -33,6 +33,8 @@ import reactor.core.publisher.Flux;
 @Service
 public class SimpleChatService {
 
+    private static final int MAX_TOOL_ROUNDS = 8;
+
     private static final String SYSTEM_PROMPT = """
             你是一个本地代码学习助手。
             当用户需要先了解项目结构、查找相关文件时，优先使用 listFiles 工具。
@@ -77,33 +79,30 @@ public class SimpleChatService {
         List<ChatMessage> messages = new ArrayList<ChatMessage>();
         messages.add(SystemMessage.from(SYSTEM_PROMPT));
         messages.add(UserMessage.from(userMessage));
-
-        ChatResponse initialResponse = chatModel.chat(ChatRequest.builder()
-                .messages(messages)
-                .toolSpecifications(toolSpecifications)
-                .toolChoice(ToolChoice.AUTO)
-                .build());
-
-        AiMessage aiMessage = initialResponse.aiMessage();
-        if (!aiMessage.hasToolExecutionRequests()) {
-            return aiMessage.text();
-        }
-
-        messages.add(aiMessage);
         AgentToolContext context = new AgentToolContext(Path.of(aiProperties.workingDirectory()), UUID.randomUUID().toString());
-        // 从ai回复的消息中解析出调用工具的请求
-        for (ToolExecutionRequest request : aiMessage.toolExecutionRequests()) {
-            ToolResult toolResult = executeTool(request, context);
-            // 工具执行结果序列化json字符串，放入消息中
-            messages.add(ToolExecutionResultMessage.from(request, toToolResultText(toolResult)));
+
+        for (int round = 0; round < MAX_TOOL_ROUNDS; round++) {
+            ChatResponse response = chatModel.chat(ChatRequest.builder()
+                    .messages(messages)
+                    .toolSpecifications(toolSpecifications)
+                    .toolChoice(ToolChoice.AUTO)
+                    .build());
+
+            AiMessage aiMessage = response.aiMessage();
+            messages.add(aiMessage);
+            if (!aiMessage.hasToolExecutionRequests()) {
+                return aiMessage.text();
+            }
+
+            // 从 ai 回复的消息中解析出调用工具的请求
+            for (ToolExecutionRequest request : aiMessage.toolExecutionRequests()) {
+                ToolResult toolResult = executeTool(request, context);
+                // 工具执行结果序列化成 json 字符串，放回消息历史，供下一轮推理继续使用
+                messages.add(ToolExecutionResultMessage.from(request, toToolResultText(toolResult)));
+            }
         }
 
-        ChatResponse finalResponse = chatModel.chat(ChatRequest.builder()
-                .messages(messages)
-                .toolSpecifications(toolSpecifications)
-                .toolChoice(ToolChoice.AUTO)
-                .build());
-        return finalResponse.aiMessage().text();
+        return "工具调用轮数已达上限，已停止继续执行。请缩小问题范围，或检查是否存在循环调用。";
     }
 
     public Flux<String> streamChat(String userMessage) {
