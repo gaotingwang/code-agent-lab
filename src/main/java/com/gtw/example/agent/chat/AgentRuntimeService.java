@@ -1,21 +1,14 @@
 package com.gtw.example.agent.chat;
 
 import com.gtw.example.agent.config.AiProperties;
-import com.gtw.example.agent.tool.AgentToolContext;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
-import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.request.ToolChoice;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 /**
@@ -56,23 +49,20 @@ public class AgentRuntimeService {
      * 负责模型调用、消息组装，决定什么时候执行工具
      */
     public String run(String userMessage) {
-        List<ChatMessage> messages = new ArrayList<ChatMessage>();
-        messages.add(SystemMessage.from(SYSTEM_PROMPT));
-        messages.add(UserMessage.from(userMessage));
-        AgentToolContext context = new AgentToolContext(Path.of(aiProperties.workingDirectory()), UUID.randomUUID().toString());
+        AgentSession session = AgentSession.start(Path.of(aiProperties.workingDirectory()), SYSTEM_PROMPT, userMessage);
 
         // 控制对话轮数
         for (int round = 0; round < MAX_TOOL_ROUNDS; round++) {
             // 模型调用
             ChatResponse response = chatModel.chat(ChatRequest.builder()
-                    .messages(messages)
+                    .messages(session.messages())
                     // 通过toolRegistry获取到已注册的所有工具
                     .toolSpecifications(toolRegistry.toolSpecifications())
                     .toolChoice(ToolChoice.AUTO)
                     .build());
 
             AiMessage aiMessage = response.aiMessage();
-            messages.add(aiMessage);
+            session.addMessage(aiMessage);
             // 判断是否继续
             if (!aiMessage.hasToolExecutionRequests()) {
                 return aiMessage.text();
@@ -80,10 +70,10 @@ public class AgentRuntimeService {
 
             for (ToolExecutionRequest request : aiMessage.toolExecutionRequests()) {
                 // 组织消息
-                messages.add(ToolExecutionResultMessage.from(
+                session.addMessage(ToolExecutionResultMessage.from(
                         request,
                         // 这里负责工具调用，怎么执行是在toolExecutor中
-                        toolExecutor.serialize(toolExecutor.execute(request, context))
+                        toolExecutor.serialize(toolExecutor.execute(request, session.toolContext()))
                 ));
             }
         }
