@@ -27,10 +27,14 @@ public class AgentSession {
     }
 
     public static AgentSession start(Path workingDirectory, String systemPrompt, String userMessage) {
+        return start(UUID.randomUUID().toString(), workingDirectory, systemPrompt, userMessage);
+    }
+
+    public static AgentSession start(String sessionId, Path workingDirectory, String systemPrompt, String userMessage) {
         List<ChatMessage> messages = new ArrayList<ChatMessage>();
         messages.add(SystemMessage.from(systemPrompt));
         messages.add(UserMessage.from(userMessage));
-        return new AgentSession(UUID.randomUUID().toString(), workingDirectory, messages);
+        return new AgentSession(sessionId, workingDirectory, messages);
     }
 
     public List<ChatMessage> messages() {
