@@ -6,6 +6,9 @@ import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
+/**
+ * 应用入口，只负责对外提供接口
+ */
 @Service
 public class SimpleChatService {
 
@@ -21,6 +24,7 @@ public class SimpleChatService {
     }
 
     public String chat(String userMessage) {
+        // 通过主循环控制器来真实执行
         return agentRuntimeService.run(userMessage);
     }
 
