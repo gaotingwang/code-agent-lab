@@ -33,31 +33,25 @@ public class ToolExecutor {
 
     /**
      * 真实决定工具怎么执行
+     * 工具执行入口1：这里是执行auto权限的工具
      */
     public ToolResult execute(ToolExecutionRequest request, AgentToolContext context) {
-        // 权限判断必须发生在真实执行之前，而且要在 Runtime 主链路里
-        PermissionEvaluation evaluation = permissionEvaluator.evaluate(request.name(), summarizeArguments(request));
-        if (evaluation.decision() == PermissionDecision.ASK) {
-            return ToolResult.failure(
-                    "需要用户确认",
-                    """
-                    Agent 想调用工具: %s
-                    参数摘要: %s
-                    风险等级: %s
-                    原因: %s
-                    当前阶段先拦截该操作，下一步会接入真正的确认机制。
-                    """.formatted(
-                            evaluation.toolName(),
-                            evaluation.argumentSummary(),
-                            evaluation.reason().riskLevel(),
-                            evaluation.reason().message()
-                    ).trim()
-            );
-        }
-        if (evaluation.decision() == PermissionDecision.DENY) {
-            return ToolResult.failure("权限拒绝", evaluation.reason().message());
+        PermissionEvaluation evaluation = evaluatePermission(request);
+        if (evaluation.decision() != PermissionDecision.AUTO) {
+            throw new IllegalStateException("当前工具未通过自动执行权限校验: " + request.name());
         }
 
+        return executeApproved(request, context);
+    }
+
+    /**
+     * 工具执行入口2：这里是可以执行全部的工具
+     */
+    public ToolResult executeApproved(ToolExecutionRequest request, AgentToolContext context) {
+        return dispatch(request, context);
+    }
+
+    private ToolResult dispatch(ToolExecutionRequest request, AgentToolContext context) {
         return switch (request.name()) {
             case "readFile" -> toolRegistry.readFileTool().execute(extractPath(request.arguments()), context);
             case "listFiles" -> toolRegistry.listFilesTool().execute(
@@ -78,6 +72,13 @@ public class ToolExecutor {
             );
             default -> ToolResult.failure("未知工具", "当前不支持工具: " + request.name());
         };
+    }
+
+    /**
+     * 权限预检查
+     */
+    public PermissionEvaluation evaluatePermission(ToolExecutionRequest request) {
+        return permissionEvaluator.evaluate(request.name(), summarizeArguments(request));
     }
 
     public String serialize(ToolResult toolResult) {

@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class EditFileTool {
 
-    @Tool("Replace the full UTF-8 text content of a file under the current project directory")
+    @Tool("Propose replacing the full UTF-8 text content of a file under the current project directory; runtime will request confirmation before the write is actually executed")
     public String editFile(
             @P("Path relative to the project root") String path,
             @P("The complete new file content") String content

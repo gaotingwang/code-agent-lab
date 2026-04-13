@@ -22,9 +22,35 @@ public class ChatController {
         this.simpleChatService = simpleChatService;
     }
 
+    /**
+     *
+     * 第一步：POST /api/chat
+     * {
+     *   "message": "请在 src/main/java/com/gtw/example/agent/chat/AgentSession.java 文件末尾追加一行注释：// phase6 confirm test"
+     * }
+     * 第二步：POST /api/chat
+     * {
+     *   "confirmationId": "上一步返回的confirmationId",
+     *   "approved": true
+     * }
+     */
     @PostMapping
     public Mono<ChatResponse> chat(@RequestBody ChatRequest request) {
-        return Mono.fromCallable(() -> new ChatResponse(simpleChatService.chat(request.message())))
+        return Mono.fromCallable(() -> {
+                    var response = simpleChatService.chat(
+                            request.message(),
+                            request.sessionId(),
+                            request.confirmationId(),
+                            request.approved()
+                    );
+                    return new ChatResponse(
+                            response.sessionId(),
+                            response.answer(),
+                            response.awaitingConfirmation(),
+                            response.confirmationId(),
+                            response.confirmationMessage()
+                    );
+                })
                 .subscribeOn(Schedulers.boundedElastic());
     }
 

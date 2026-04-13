@@ -1,8 +1,11 @@
 package com.gtw.example.agent.chat;
 
 import com.gtw.example.agent.config.AiProperties;
+import com.gtw.example.agent.permission.PermissionDecision;
+import com.gtw.example.agent.permission.PermissionEvaluation;
 import com.gtw.example.agent.prompt.PromptBuilder;
 import com.gtw.example.agent.prompt.PromptContext;
+import com.gtw.example.agent.tool.ToolResult;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
@@ -27,27 +30,36 @@ public class AgentRuntimeService {
     private final ToolExecutor toolExecutor;
     private final ToolRegistry toolRegistry;
     private final PromptBuilder promptBuilder;
+    private final PendingConfirmationStore pendingConfirmationStore;
 
     public AgentRuntimeService(
             ChatModel chatModel,
             AiProperties aiProperties,
             ToolExecutor toolExecutor,
             ToolRegistry toolRegistry,
-            PromptBuilder promptBuilder
+            PromptBuilder promptBuilder,
+            PendingConfirmationStore pendingConfirmationStore
     ) {
         this.chatModel = chatModel;
         this.aiProperties = aiProperties;
         this.toolExecutor = toolExecutor;
         this.toolRegistry = toolRegistry;
         this.promptBuilder = promptBuilder;
+        this.pendingConfirmationStore = pendingConfirmationStore;
     }
 
     /**
      * 负责模型调用、消息组装，决定什么时候执行工具
      */
-    public String run(String userMessage) {
+    public AgentResponse run(String userMessage, String requestSessionId, String confirmationId, Boolean approved) {
+        if (confirmationId != null && !confirmationId.isBlank()) {
+            return handleConfirmation(confirmationId, approved);
+        }
+
         Path workingDirectory = Path.of(aiProperties.workingDirectory());
-        String sessionId = UUID.randomUUID().toString();
+        String sessionId = requestSessionId != null && !requestSessionId.isBlank()
+                ? requestSessionId
+                : UUID.randomUUID().toString();
         // Prompt 不是一整块硬编码文本,而是可组合的 Section 系统
         String systemPrompt = promptBuilder.buildSystemPrompt(new PromptContext(
                 workingDirectory,
@@ -70,10 +82,19 @@ public class AgentRuntimeService {
             session.addMessage(aiMessage);
             // 判断是否继续
             if (!aiMessage.hasToolExecutionRequests()) {
-                return aiMessage.text();
+                return AgentResponse.completed(sessionId, aiMessage.text());
             }
 
             for (ToolExecutionRequest request : aiMessage.toolExecutionRequests()) {
+                PermissionEvaluation evaluation = toolExecutor.evaluatePermission(request);
+                // 权限判断必须发生在真实执行之前，而且要在 Runtime 主链路里
+                if (evaluation.decision() == PermissionDecision.ASK) {
+                    return createAwaitingConfirmation(session, request, evaluation, aiMessage.text());
+                }
+                if (evaluation.decision() == PermissionDecision.DENY) {
+                    return AgentResponse.completed(sessionId, "权限拒绝: " + evaluation.reason().message());
+                }
+
                 // 组织消息
                 session.addMessage(ToolExecutionResultMessage.from(
                         request,
@@ -83,6 +104,111 @@ public class AgentRuntimeService {
             }
         }
 
-        return "工具调用轮数已达上限，已停止继续执行。请缩小问题范围，或检查是否存在循环调用。";
+        return AgentResponse.completed(sessionId, "工具调用轮数已达上限，已停止继续执行。请缩小问题范围，或检查是否存在循环调用。");
+    }
+
+    private AgentResponse createAwaitingConfirmation(
+            AgentSession session,
+            ToolExecutionRequest request,
+            PermissionEvaluation evaluation,
+            String aiPlanText
+    ) {
+        String confirmationId = UUID.randomUUID().toString();
+        pendingConfirmationStore.save(new PendingConfirmation(
+                confirmationId,
+                session.toolContext().sessionId(),
+                request,
+                session.toolContext(),
+                evaluation
+        ));
+        return AgentResponse.awaitingConfirmation(
+                session.toolContext().sessionId(),
+                buildConfirmationAnswer(evaluation, aiPlanText),
+                confirmationId,
+                buildConfirmationMessage(evaluation)
+        );
+    }
+
+    private AgentResponse handleConfirmation(String confirmationId, Boolean approved) {
+        if (approved == null) {
+            return AgentResponse.completed(null, "缺少 approved 参数。确认请求必须显式传 true 或 false。");
+        }
+
+        if (Boolean.FALSE.equals(approved)) {
+            pendingConfirmationStore.remove(confirmationId);
+            return AgentResponse.completed(null, "已取消待确认操作，本次不会执行文件修改。");
+        }
+
+        PendingConfirmation pendingConfirmation = pendingConfirmationStore.remove(confirmationId)
+                .orElse(null);
+        if (pendingConfirmation == null) {
+            return AgentResponse.completed(null, "找不到对应的待确认操作，可能已执行、已取消或 confirmationId 无效。");
+        }
+
+        ToolResult toolResult = toolExecutor.executeApproved(
+                pendingConfirmation.request(),
+                pendingConfirmation.toolContext()
+        );
+        return AgentResponse.completed(
+                pendingConfirmation.sessionId(),
+                """
+                已确认并执行工具: %s
+                参数摘要: %s
+                执行结果: %s
+                """.formatted(
+                        pendingConfirmation.evaluation().toolName(),
+                        pendingConfirmation.evaluation().argumentSummary(),
+                        toolResult.summary()
+                ).trim()
+        );
+    }
+
+    private String buildConfirmationAnswer(PermissionEvaluation evaluation, String aiPlanText) {
+        String normalizedPlan = aiPlanText == null ? "" : aiPlanText.trim();
+        if (!normalizedPlan.isBlank()) {
+            return """
+                    %s
+
+                    下面是系统确认信息:
+                    工具: %s
+                    参数摘要: %s
+                    风险等级: %s
+                    原因: %s
+                    """.formatted(
+                    normalizedPlan,
+                    evaluation.toolName(),
+                    evaluation.argumentSummary(),
+                    evaluation.reason().riskLevel(),
+                    evaluation.reason().message()
+            ).trim();
+        }
+
+        return """
+                我已经生成修改方案，但在真正执行前需要你确认。
+                工具: %s
+                参数摘要: %s
+                风险等级: %s
+                原因: %s
+                """.formatted(
+                evaluation.toolName(),
+                evaluation.argumentSummary(),
+                evaluation.reason().riskLevel(),
+                evaluation.reason().message()
+        ).trim();
+    }
+
+    private String buildConfirmationMessage(PermissionEvaluation evaluation) {
+        return """
+                Agent 想调用高风险工具: %s
+                参数摘要: %s
+                风险等级: %s
+                原因: %s
+                如需继续，请携带 confirmationId 并传 approved=true。
+                """.formatted(
+                evaluation.toolName(),
+                evaluation.argumentSummary(),
+                evaluation.reason().riskLevel(),
+                evaluation.reason().message()
+        ).trim();
     }
 }

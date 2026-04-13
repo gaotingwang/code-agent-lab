@@ -23,9 +23,9 @@ public class SimpleChatService {
         this.agentRuntimeService = agentRuntimeService;
     }
 
-    public String chat(String userMessage) {
+    public AgentResponse chat(String userMessage, String sessionId, String confirmationId, Boolean approved) {
         // 通过主循环控制器来真实执行
-        return agentRuntimeService.run(userMessage);
+        return agentRuntimeService.run(userMessage, sessionId, confirmationId, approved);
     }
 
     public Flux<String> streamChat(String userMessage) {
