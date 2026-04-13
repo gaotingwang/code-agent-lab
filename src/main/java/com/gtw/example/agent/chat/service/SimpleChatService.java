@@ -1,5 +1,7 @@
-package com.gtw.example.agent.chat;
+package com.gtw.example.agent.chat.service;
 
+import com.gtw.example.agent.chat.model.AgentResponse;
+import com.gtw.example.agent.chat.runtime.AgentRuntimeService;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;

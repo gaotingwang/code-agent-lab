@@ -1,8 +1,10 @@
-package com.gtw.example.agent.chat;
+package com.gtw.example.agent.chat.runtime;
 
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+
+import com.gtw.example.agent.chat.model.PendingConfirmation;
 import org.springframework.stereotype.Component;
 
 @Component

@@ -1,4 +1,4 @@
-package com.gtw.example.agent.chat;
+package com.gtw.example.agent.chat.tool;
 
 import com.gtw.example.agent.tool.EditFileTool;
 import com.gtw.example.agent.tool.ListFilesTool;

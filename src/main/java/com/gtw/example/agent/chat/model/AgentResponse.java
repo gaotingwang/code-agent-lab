@@ -1,4 +1,4 @@
-package com.gtw.example.agent.chat;
+package com.gtw.example.agent.chat.model;
 
 /**
  * 统一收口聊天返回结果，支持“待确认”这种非最终完成态。

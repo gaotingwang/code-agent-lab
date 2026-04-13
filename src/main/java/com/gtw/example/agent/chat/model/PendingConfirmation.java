@@ -1,4 +1,4 @@
-package com.gtw.example.agent.chat;
+package com.gtw.example.agent.chat.model;
 
 import com.gtw.example.agent.permission.PermissionEvaluation;
 import com.gtw.example.agent.tool.AgentToolContext;

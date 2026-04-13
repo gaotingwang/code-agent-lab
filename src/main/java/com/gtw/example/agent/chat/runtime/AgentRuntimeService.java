@@ -1,5 +1,10 @@
-package com.gtw.example.agent.chat;
+package com.gtw.example.agent.chat.runtime;
 
+import com.gtw.example.agent.chat.model.AgentResponse;
+import com.gtw.example.agent.chat.model.AgentSession;
+import com.gtw.example.agent.chat.model.PendingConfirmation;
+import com.gtw.example.agent.chat.tool.ToolExecutor;
+import com.gtw.example.agent.chat.tool.ToolRegistry;
 import com.gtw.example.agent.config.AiProperties;
 import com.gtw.example.agent.permission.PermissionDecision;
 import com.gtw.example.agent.permission.PermissionEvaluation;

@@ -1,6 +1,6 @@
 package com.gtw.example.agent.controller;
 
-import com.gtw.example.agent.chat.SimpleChatService;
+import com.gtw.example.agent.chat.service.SimpleChatService;
 import com.gtw.example.agent.controller.model.ChatRequest;
 import com.gtw.example.agent.controller.model.ChatResponse;
 import org.springframework.http.MediaType;
@@ -26,7 +26,7 @@ public class ChatController {
      *
      * 第一步：POST /api/chat
      * {
-     *   "message": "请在 src/main/java/com/gtw/example/agent/chat/AgentSession.java 文件末尾追加一行注释：// phase6 confirm test"
+     *   "message": "请在 src/main/java/com/gtw/example/agent/chat/model/AgentSession.java 文件末尾追加一行注释：// phase6 confirm test"
      * }
      * 第二步：POST /api/chat
      * {
