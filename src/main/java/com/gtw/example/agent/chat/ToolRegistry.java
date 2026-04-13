@@ -1,5 +1,6 @@
 package com.gtw.example.agent.chat;
 
+import com.gtw.example.agent.tool.EditFileTool;
 import com.gtw.example.agent.tool.ListFilesTool;
 import com.gtw.example.agent.tool.ReadFileTool;
 import com.gtw.example.agent.tool.SearchCodeTool;
@@ -18,20 +19,24 @@ public class ToolRegistry {
     private final ReadFileTool readFileTool;
     private final ListFilesTool listFilesTool;
     private final SearchCodeTool searchCodeTool;
+    private final EditFileTool editFileTool;
     private final List<ToolSpecification> toolSpecifications;
 
     public ToolRegistry(
             ReadFileTool readFileTool,
             ListFilesTool listFilesTool,
-            SearchCodeTool searchCodeTool
+            SearchCodeTool searchCodeTool,
+            EditFileTool editFileTool
     ) {
         this.readFileTool = readFileTool;
         this.listFilesTool = listFilesTool;
         this.searchCodeTool = searchCodeTool;
+        this.editFileTool = editFileTool;
         this.toolSpecifications = new ArrayList<ToolSpecification>();
         this.toolSpecifications.addAll(ToolSpecifications.toolSpecificationsFrom(readFileTool));
         this.toolSpecifications.addAll(ToolSpecifications.toolSpecificationsFrom(listFilesTool));
         this.toolSpecifications.addAll(ToolSpecifications.toolSpecificationsFrom(searchCodeTool));
+        this.toolSpecifications.addAll(ToolSpecifications.toolSpecificationsFrom(editFileTool));
     }
 
     /**
@@ -54,5 +59,9 @@ public class ToolRegistry {
 
     public SearchCodeTool searchCodeTool() {
         return searchCodeTool;
+    }
+
+    public EditFileTool editFileTool() {
+        return editFileTool;
     }
 }
