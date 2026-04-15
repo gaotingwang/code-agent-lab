@@ -72,7 +72,13 @@ public class AgentRuntimeService {
                 userMessage
         ));
         AgentSession session = AgentSession.start(sessionId, workingDirectory, systemPrompt, userMessage);
+        return continueAgentLoop(session);
+    }
 
+    /**
+     * 基于session可恢复的推理循环
+     */
+    private AgentResponse continueAgentLoop(AgentSession session) {
         // 控制对话轮数
         for (int round = 0; round < MAX_TOOL_ROUNDS; round++) {
             // 模型调用
@@ -87,7 +93,7 @@ public class AgentRuntimeService {
             session.addMessage(aiMessage);
             // 判断是否继续
             if (!aiMessage.hasToolExecutionRequests()) {
-                return AgentResponse.completed(sessionId, aiMessage.text());
+                return AgentResponse.completed(session.sessionId(), aiMessage.text());
             }
 
             for (ToolExecutionRequest request : aiMessage.toolExecutionRequests()) {
@@ -97,7 +103,7 @@ public class AgentRuntimeService {
                     return createAwaitingConfirmation(session, request, evaluation, aiMessage.text());
                 }
                 if (evaluation.decision() == PermissionDecision.DENY) {
-                    return AgentResponse.completed(sessionId, "权限拒绝: " + evaluation.reason().message());
+                    return AgentResponse.completed(session.sessionId(), "权限拒绝: " + evaluation.reason().message());
                 }
 
                 // 组织消息
@@ -109,9 +115,12 @@ public class AgentRuntimeService {
             }
         }
 
-        return AgentResponse.completed(sessionId, "工具调用轮数已达上限，已停止继续执行。请缩小问题范围，或检查是否存在循环调用。");
+        return AgentResponse.completed(session.sessionId(), "工具调用轮数已达上限，已停止继续执行。请缩小问题范围，或检查是否存在循环调用。");
     }
 
+    /**
+     * 确认点本质上是“暂停会话”，不是“暂停一个工具调用”,记录会话可以下次恢复会话
+     */
     private AgentResponse createAwaitingConfirmation(
             AgentSession session,
             ToolExecutionRequest request,
@@ -121,13 +130,13 @@ public class AgentRuntimeService {
         String confirmationId = UUID.randomUUID().toString();
         pendingConfirmationStore.save(new PendingConfirmation(
                 confirmationId,
-                session.toolContext().sessionId(),
+                session.sessionId(),
+                session,
                 request,
-                session.toolContext(),
                 evaluation
         ));
         return AgentResponse.awaitingConfirmation(
-                session.toolContext().sessionId(),
+                session.sessionId(),
                 buildConfirmationAnswer(evaluation, aiPlanText),
                 confirmationId,
                 buildConfirmationMessage(evaluation)
@@ -152,20 +161,14 @@ public class AgentRuntimeService {
 
         ToolResult toolResult = toolExecutor.executeApproved(
                 pendingConfirmation.request(),
-                pendingConfirmation.toolContext()
+                pendingConfirmation.session().toolContext()
         );
-        return AgentResponse.completed(
-                pendingConfirmation.sessionId(),
-                """
-                已确认并执行工具: %s
-                参数摘要: %s
-                执行结果: %s
-                """.formatted(
-                        pendingConfirmation.evaluation().toolName(),
-                        pendingConfirmation.evaluation().argumentSummary(),
-                        toolResult.summary()
-                ).trim()
-        );
+        AgentSession session = pendingConfirmation.session();
+        session.addMessage(ToolExecutionResultMessage.from(
+                pendingConfirmation.request(),
+                toolExecutor.serialize(toolResult)
+        ));
+        return continueAgentLoop(session);
     }
 
     private String buildConfirmationAnswer(PermissionEvaluation evaluation, String aiPlanText) {

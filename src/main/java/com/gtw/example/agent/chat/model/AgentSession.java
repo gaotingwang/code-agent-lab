@@ -41,6 +41,10 @@ public class AgentSession {
         return messages;
     }
 
+    public String sessionId() {
+        return sessionId;
+    }
+
     public void addMessage(ChatMessage message) {
         messages.add(message);
     }

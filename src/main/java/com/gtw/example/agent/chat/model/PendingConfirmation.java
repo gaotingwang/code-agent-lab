@@ -1,7 +1,6 @@
 package com.gtw.example.agent.chat.model;
 
 import com.gtw.example.agent.permission.PermissionEvaluation;
-import com.gtw.example.agent.tool.AgentToolContext;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 
 /**
@@ -10,8 +9,8 @@ import dev.langchain4j.agent.tool.ToolExecutionRequest;
 public record PendingConfirmation(
         String confirmationId,
         String sessionId,
+        AgentSession session,
         ToolExecutionRequest request,
-        AgentToolContext toolContext,
         PermissionEvaluation evaluation
 ) {
 }
