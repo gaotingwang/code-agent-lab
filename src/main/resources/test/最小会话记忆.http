@@ -1,0 +1,61 @@
+### Stage 8 demo variables
+@host = http://localhost:8080
+@sessionId = stage8-demo-001
+@confirmationId = REPLACE_WITH_CONFIRMATION_ID
+
+### 1. 建立任务上下文
+POST {{host}}/api/chat
+Content-Type: application/json
+
+{
+  "sessionId": "{{sessionId}}",
+  "message": "请分析 AgentRuntimeService 和 AgentSession 的职责分工，必要时读取文件后再回答。"
+}
+
+### 2. 沿着上一轮继续追问
+### 同一个 sessionId 会恢复之前的 AgentSession，动态 prompt 里会显式出现：当前任务目标、已读取文件
+### 效果明显带着上轮上下文继续说，更少重复读已经读过的文件，而不是像第一次见到这个问题
+POST {{host}}/api/chat
+Content-Type: application/json
+
+{
+  "sessionId": "{{sessionId}}",
+  "message": "那继续解释一下，为什么 AgentSession 里要放 taskState，而不是只靠 messages。"
+}
+
+### 3. 制造确认态
+POST {{host}}/api/chat
+Content-Type: application/json
+
+{
+  "sessionId": "{{sessionId}}",
+  "message": "请在 AgentSession.java 里增加一行注释：// stage8 pending confirm demo，先按系统流程处理。"
+}
+
+### 4. 不确认，先问当前卡在哪一步
+### 上一步会额外把“待确认动作”写进 taskState，让它有了最小的任务记忆，模型更容易回答出：当前卡在确认某个高风险工具调用上
+POST {{host}}/api/chat
+Content-Type: application/json
+
+{
+  "sessionId": "{{sessionId}}",
+  "message": "我现在卡在哪一步？"
+}
+
+### 5. 确认执行
+POST {{host}}/api/chat
+Content-Type: application/json
+
+{
+  "confirmationId": "{{confirmationId}}",
+  "approved": true
+}
+
+### 6. 取消执行
+POST {{host}}/api/chat
+Content-Type: application/json
+
+{
+  "confirmationId": "{{confirmationId}}",
+  "approved": false
+}

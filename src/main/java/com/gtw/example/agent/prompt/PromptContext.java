@@ -8,6 +8,7 @@ import java.nio.file.Path;
 public record PromptContext(
         Path workingDirectory,
         String sessionId,
-        String userMessage
+        String userMessage,
+        PromptTaskState taskState
 ) {
 }
