@@ -8,19 +8,25 @@ public record AgentResponse(
         String answer,
         boolean awaitingConfirmation,
         String confirmationId,
-        String confirmationMessage
+        String confirmationMessage,
+        AgentTaskStateSnapshot taskState
 ) {
 
     public static AgentResponse completed(String sessionId, String answer) {
-        return new AgentResponse(sessionId, answer, false, null, null);
+        return new AgentResponse(sessionId, answer, false, null, null, null);
+    }
+
+    public static AgentResponse completed(String sessionId, String answer, AgentTaskStateSnapshot taskState) {
+        return new AgentResponse(sessionId, answer, false, null, null, taskState);
     }
 
     public static AgentResponse awaitingConfirmation(
             String sessionId,
             String answer,
             String confirmationId,
-            String confirmationMessage
+            String confirmationMessage,
+            AgentTaskStateSnapshot taskState
     ) {
-        return new AgentResponse(sessionId, answer, true, confirmationId, confirmationMessage);
+        return new AgentResponse(sessionId, answer, true, confirmationId, confirmationMessage, taskState);
     }
 }

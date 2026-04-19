@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gtw.example.agent.chat.model.AgentResponse;
 import com.gtw.example.agent.chat.model.AgentSession;
+import com.gtw.example.agent.chat.model.AgentTaskStateSnapshot;
 import com.gtw.example.agent.chat.model.PendingConfirmation;
 import com.gtw.example.agent.chat.tool.ToolExecutor;
 import com.gtw.example.agent.chat.tool.ToolRegistry;
@@ -118,7 +119,7 @@ public class AgentRuntimeService {
             agentSessionStore.save(session);
             // 判断是否继续
             if (!aiMessage.hasToolExecutionRequests()) {
-                return AgentResponse.completed(session.sessionId(), aiMessage.text());
+                return AgentResponse.completed(session.sessionId(), aiMessage.text(), snapshotOf(session));
             }
 
             for (ToolExecutionRequest request : aiMessage.toolExecutionRequests()) {
@@ -128,7 +129,11 @@ public class AgentRuntimeService {
                     return createAwaitingConfirmation(session, request, evaluation, aiMessage.text());
                 }
                 if (evaluation.decision() == PermissionDecision.DENY) {
-                    return AgentResponse.completed(session.sessionId(), "权限拒绝: " + evaluation.reason().message());
+                    return AgentResponse.completed(
+                            session.sessionId(),
+                            "权限拒绝: " + evaluation.reason().message(),
+                            snapshotOf(session)
+                    );
                 }
 
                 // 组织消息
@@ -143,7 +148,11 @@ public class AgentRuntimeService {
             }
         }
 
-        return AgentResponse.completed(session.sessionId(), "工具调用轮数已达上限，已停止继续执行。请缩小问题范围，或检查是否存在循环调用。");
+        return AgentResponse.completed(
+                session.sessionId(),
+                "工具调用轮数已达上限，已停止继续执行。请缩小问题范围，或检查是否存在循环调用。",
+                snapshotOf(session)
+        );
     }
 
     /**
@@ -174,7 +183,8 @@ public class AgentRuntimeService {
                 session.sessionId(),
                 buildConfirmationAnswer(evaluation, aiPlanText),
                 confirmationId,
-                buildConfirmationMessage(evaluation)
+                buildConfirmationMessage(evaluation),
+                snapshotOf(session)
         );
     }
 
@@ -189,6 +199,11 @@ public class AgentRuntimeService {
                 // 用户取消后，清空会话里的待确认动作摘要，避免后续 prompt 继续把任务描述成“卡在确认中”。
                 cancelledConfirmation.session().clearPendingActionSummary();
                 agentSessionStore.save(cancelledConfirmation.session());
+                return AgentResponse.completed(
+                        cancelledConfirmation.session().sessionId(),
+                        "已取消待确认操作，本次不会执行文件修改。",
+                        snapshotOf(cancelledConfirmation.session())
+                );
             }
             return AgentResponse.completed(null, "已取消待确认操作，本次不会执行文件修改。");
         }
@@ -316,5 +331,9 @@ public class AgentRuntimeService {
         return "工具=" + evaluation.toolName()
                 + ", 参数=" + evaluation.argumentSummary()
                 + ", 风险=" + evaluation.reason().riskLevel();
+    }
+
+    private AgentTaskStateSnapshot snapshotOf(AgentSession session) {
+        return AgentTaskStateSnapshot.from(session.taskState());
     }
 }

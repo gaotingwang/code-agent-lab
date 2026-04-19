@@ -3,7 +3,10 @@ package com.gtw.example.agent.controller;
 import com.gtw.example.agent.chat.service.SimpleChatService;
 import com.gtw.example.agent.controller.model.ChatRequest;
 import com.gtw.example.agent.controller.model.ChatResponse;
+import com.gtw.example.agent.controller.model.SessionStateResponse;
 import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -48,9 +51,19 @@ public class ChatController {
                             response.answer(),
                             response.awaitingConfirmation(),
                             response.confirmationId(),
-                            response.confirmationMessage()
+                            response.confirmationMessage(),
+                            response.taskState()
                     );
                 })
+                .subscribeOn(Schedulers.boundedElastic());
+    }
+
+    @GetMapping("/session/{sessionId}")
+    public Mono<SessionStateResponse> sessionState(@PathVariable String sessionId) {
+        return Mono.fromCallable(() -> new SessionStateResponse(
+                        sessionId,
+                        simpleChatService.getSessionState(sessionId).orElse(null)
+                ))
                 .subscribeOn(Schedulers.boundedElastic());
     }
 

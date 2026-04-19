@@ -4,6 +4,10 @@
 @confirmationId = REPLACE_WITH_CONFIRMATION_ID
 
 ### 1. 建立任务上下文
+### 观察点：
+### 1. 是否先读取 AgentRuntimeService / AgentSession 再回答
+### 2. 返回里的 taskState.currentGoal 是否等于本轮任务
+### 3. 返回里的 taskState.readFiles 是否开始出现已读文件
 POST {{host}}/api/chat
 Content-Type: application/json
 
@@ -14,7 +18,10 @@ Content-Type: application/json
 
 ### 2. 沿着上一轮继续追问
 ### 同一个 sessionId 会恢复之前的 AgentSession，动态 prompt 里会显式出现：当前任务目标、已读取文件
-### 效果明显带着上轮上下文继续说，更少重复读已经读过的文件，而不是像第一次见到这个问题
+### 这一轮重点看：
+### 1. 是否明显带着上轮上下文继续说，而不是像第一次见到这个问题
+### 2. taskState.readFiles 是否仍然保留第一轮读过的文件
+### 3. taskState.currentGoal 是否更新成这一轮的新问题
 POST {{host}}/api/chat
 Content-Type: application/json
 
@@ -23,7 +30,17 @@ Content-Type: application/json
   "message": "那继续解释一下，为什么 AgentSession 里要放 taskState，而不是只靠 messages。"
 }
 
+### 2.1 单独查询当前会话状态
+### 这一轮重点看：
+### 1. 不通过聊天接口，也能单独拿到当前 taskState
+### 2. currentGoal / readFiles 是否和前两轮对得上
+GET {{host}}/api/chat/session/{{sessionId}}
+
 ### 3. 制造确认态
+### 这一轮重点看：
+### 1. 是否进入 awaitingConfirmation = true
+### 2. 是否返回 confirmationId
+### 3. taskState.pendingActionSummary 是否开始出现待确认动作摘要
 POST {{host}}/api/chat
 Content-Type: application/json
 
@@ -33,7 +50,11 @@ Content-Type: application/json
 }
 
 ### 4. 不确认，先问当前卡在哪一步
-### 上一步会额外把“待确认动作”写进 taskState，让它有了最小的任务记忆，模型更容易回答出：当前卡在确认某个高风险工具调用上
+### 上一步会额外把“待确认动作”写进 taskState，让它有了最小的任务记忆
+### 这一轮重点看：
+### 1. 模型是否更容易回答出：当前卡在确认某个高风险工具调用上
+### 2. taskState.pendingActionSummary 是否仍然存在
+### 3. taskState.readFiles / modifiedFiles 是否仍然保留前面的任务状态
 POST {{host}}/api/chat
 Content-Type: application/json
 
@@ -43,6 +64,11 @@ Content-Type: application/json
 }
 
 ### 5. 确认执行
+### 先把第三步返回的 confirmationId 填到顶部变量里
+### 这一轮重点看：
+### 1. 确认后是否继续主循环
+### 2. taskState.pendingActionSummary 是否被清空
+### 3. 如果 editFile 成功，taskState.modifiedFiles 是否记录到目标文件
 POST {{host}}/api/chat
 Content-Type: application/json
 
@@ -51,7 +77,17 @@ Content-Type: application/json
   "approved": true
 }
 
+### 5.1 确认后再次单独查询会话状态
+### 这一轮重点看：
+### 1. pendingActionSummary 是否已经清空
+### 2. modifiedFiles 是否记录了本次成功修改的文件
+GET {{host}}/api/chat/session/{{sessionId}}
+
 ### 6. 取消执行
+### 如果要验证取消链路，重新跑第三步拿一个新的 confirmationId 再执行这里
+### 这一轮重点看：
+### 1. 返回是否明确表示已取消
+### 2. taskState.pendingActionSummary 是否被清空
 POST {{host}}/api/chat
 Content-Type: application/json
 
